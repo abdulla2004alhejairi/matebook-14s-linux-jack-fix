@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Huawei MateBook 14s (Conexant CX11880) 3.5mm jack fix.
+# Jack plugged: route to jack and kill the internal speaker amp.
+# Jack empty:   internal speakers on.
+# The internal speakers are fed by the Headphone amp, so it stays unmuted.
+# Intended for the card's "Pro Audio" profile: one fixed sink, so apps
+# (e.g. browsers) don't pause on plug/unplug.
+# The driver restores codec state when it wakes, so poll and re-apply.
+DEV=/dev/snd/hwC0D0
+verb() { hda-verb "$DEV" "$@" 2>/dev/null | sed -n 's/^value = //p'; }
+hp_amp_on() {
+  amixer -c0 cget iface=MIXER,name='Headphone Playback Switch' 2>/dev/null \
+    | grep -q 'values=on,on' || amixer -c0 -q cset iface=MIXER,name='Headphone Playback Switch' on,on
+}
+to_jack() {
+  hp_amp_on
+  verb 0x16 0x701 0x0000 >/dev/null   # jack pin <- DAC 0x10
+  verb 0x17 0x70C 0x0000 >/dev/null   # speaker EAPD off
+  verb 0x01 0x717 0x2 >/dev/null      # GPIO1 direction out
+  verb 0x01 0x716 0x2 >/dev/null      # GPIO1 enable
+  verb 0x01 0x715 0x0 >/dev/null      # GPIO1 low
+}
+to_speaker() {
+  # restore the driver defaults that worked before any tweaking
+  verb 0x16 0x701 0x0000 >/dev/null
+  verb 0x17 0x70C 0x0002 >/dev/null   # speaker EAPD on
+  verb 0x01 0x716 0x0 >/dev/null      # GPIO1 disabled (default)
+  hp_amp_on
+}
+# Keep the codec powered: on every runtime resume the driver rewrites the
+# speaker pin/EAPD from its cache and jack sense glitches.
+keep_awake() {
+  for c in /sys/bus/hdaudio/devices/ehdaudio0D0/power/control; do
+    [ -w "$c" ] && [ "$(cat "$c")" != on ] && echo on > "$c"
+  done
+}
+keep_awake
+last=""
+while true; do
+  keep_awake
+  if [ -e "$DEV" ]; then
+    jack=$(amixer -c0 cget iface=CARD,name='Headphone Jack' 2>/dev/null | sed -n 's/.*: values=//p')
+    if [ "$jack" != "$last" ]; then
+      echo "jack: ${jack:-unknown}"; last=$jack
+      [ "$jack" = on ] && to_jack
+      [ "$jack" = off ] && to_speaker
+    else
+      eapd=$(verb 0x17 0xF0C 0)
+      if [ "$jack" = on ] && [ "$eapd" != 0x0 ]; then echo "re-apply jack"; to_jack; fi
+      if [ "$jack" = off ] && [ "$eapd" != 0x2 ]; then echo "re-apply speaker"; to_speaker; fi
+    fi
+  fi
+  sleep 0.3
+done

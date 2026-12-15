@@ -1,0 +1,11 @@
+[Unit]
+Description=Silence internal speakers when 3.5mm jack is plugged (Huawei CX11880)
+After=sound.target
+
+[Service]
+ExecStart=/usr/local/bin/huawei-jack-amp
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

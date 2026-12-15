@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Force CX11880 (Huawei MateBook 14s) output routing via codec verbs.
+# usage: audio-jack-route hp|spk
+DEV=/dev/snd/hwC0D0
+v() { hda-verb "$DEV" "$@" >/dev/null 2>&1; }
+case "$1" in
+  hp)   # jack on, internal speaker amp off
+    v 0x16 0x701 0x0000     # jack pin <- DAC 0x10
+    v 0x17 0x70C 0x0000     # speaker pin EAPD off (kills internal amp)
+    v 0x01 0x717 0x2        # GPIO1 direction = out
+    v 0x01 0x716 0x2        # GPIO1 enable
+    v 0x01 0x715 0x0        # GPIO1 low
+    ;;
+  spk)  # internal speakers on
+    v 0x16 0x701 0x0001
+    v 0x17 0x70C 0x0002     # speaker EAPD on
+    v 0x01 0x715 0x2
+    ;;
+  status)
+    echo "speaker EAPD: $(hda-verb "$DEV" 0x17 0xF0C 0 2>&1 | tail -1)"
+    echo "jack conn:    $(hda-verb "$DEV" 0x16 0xF01 0 2>&1 | tail -1)"
+    echo "gpio data:    $(hda-verb "$DEV" 0x01 0xF15 0 2>&1 | tail -1)"
+    ;;
+  test)
+    sudo -v || exit 1
+    speaker-test -D pipewire -t sine -f 440 -l 4 >/dev/null 2>&1 &
+    sleep 2
+    echo "before:"; sudo "$0" status
+    sudo "$0" hp
+    echo ">>> switched to jack now <<<"
+    echo "after hp:"; sudo "$0" status
+    wait
+    ;;
+  *) echo "usage: $0 hp|spk|status|test"; exit 1 ;;
+esac
