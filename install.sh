@@ -27,6 +27,8 @@ systemctl restart huawei-jack-amp.service
 sudo -u "$U" mkdir -p "$H/.local/bin" "$H/.config/pipewire/pipewire.conf.d"
 sudo -u "$U" ln -sfn "$PWD/audio-jack-route" "$H/.local/bin/audio-jack-route"
 sudo -u "$U" ln -sfn "$PWD/50-builtin-mic.conf" "$H/.config/pipewire/pipewire.conf.d/50-builtin-mic.conf"
+sudo -u "$U" mkdir -p "$H/.config/wireplumber/wireplumber.conf.d"
+sudo -u "$U" ln -sfn "$PWD/60-tidy-devices.conf" "$H/.config/wireplumber/wireplumber.conf.d/60-tidy-devices.conf"
 
 systemctl --no-pager status huawei-jack-amp.service | head -4
 echo

@@ -32,6 +32,7 @@ the CX11880 or CX8070 may have the same problem, but they are untested.
 |---|---|---|
 | `huawei-jack-amp` + `.service` | `/usr/local/bin`, `/etc/systemd/system` (root) | Polls the `Headphone Jack` control every 0.3s. **Jack in:** speaker EAPD off, GPIO1 driven low. **Jack out:** EAPD on, GPIO1 back to default. Keeps the Headphone amp unmuted and the codec powered (`power/control=on`), so the driver can't undo it. |
 | `50-builtin-mic.conf` | symlink in `~/.config/pipewire/pipewire.conf.d/` | In the Pro Audio profile, the built-in mic is a 4-channel source with signal only on aux0/aux1. This exposes it as a normal stereo **"Built-in Microphone"**. |
+| `60-tidy-devices.conf` | symlink in `~/.config/wireplumber/wireplumber.conf.d/` | Pro Audio exposes every raw PCM, which floods the volume panel. This disables HDMI 1-3, Deep Buffer and DMIC16kHz, hides the raw 4-channel DMIC, and renames what is left to **"Speakers / Headphones"** and **"Headset Microphone"**. To get HDMI/DP audio back, remove the first rule. |
 | `audio-jack-route` | symlink in `~/.local/bin` | Manual tool: `sudo audio-jack-route hp|spk|status`, or `audio-jack-route test` (plays a beep, then switches to the jack). |
 
 You also switch the card to the **Pro Audio** profile. That gives one fixed output that never disappears, so
