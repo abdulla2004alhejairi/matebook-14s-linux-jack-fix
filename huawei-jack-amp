@@ -12,6 +12,15 @@ hp_amp_on() {
   amixer -c0 cget iface=MIXER,name='Headphone Playback Switch' 2>/dev/null \
     | grep -q 'values=on,on' || amixer -c0 -q cset iface=MIXER,name='Headphone Playback Switch' on,on
 }
+# Pro Audio bypasses the hardware mixer, so the desktop slider never touches
+# it. Hold Master and Headphone (which feeds both speakers and jack) at 0 dB;
+# alsa-restore at boot otherwise brings back a stale, quieter level.
+hw_levels_max() {
+  amixer -c0 cget iface=MIXER,name='Headphone Playback Volume' 2>/dev/null \
+    | grep -q 'values=74,74' || amixer -c0 -q cset iface=MIXER,name='Headphone Playback Volume' 74,74
+  amixer -c0 cget iface=MIXER,name='Master Playback Volume' 2>/dev/null \
+    | grep -q 'values=74$' || amixer -c0 -q cset iface=MIXER,name='Master Playback Volume' 74
+}
 to_jack() {
   hp_amp_on
   verb 0x16 0x701 0x0000 >/dev/null   # jack pin <- DAC 0x10
@@ -39,6 +48,7 @@ last=""
 while true; do
   keep_awake
   if [ -e "$DEV" ]; then
+    hw_levels_max
     jack=$(amixer -c0 cget iface=CARD,name='Headphone Jack' 2>/dev/null | sed -n 's/.*: values=//p')
     if [ "$jack" != "$last" ]; then
       echo "jack: ${jack:-unknown}"; last=$jack
