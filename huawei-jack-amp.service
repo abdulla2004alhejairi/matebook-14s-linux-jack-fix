@@ -1,6 +1,7 @@
 [Unit]
 Description=Silence internal speakers when 3.5mm jack is plugged (Huawei CX11880)
-After=sound.target
+# start after the saved mixer state is restored, or it re-mutes the Headphone amp
+After=sound.target alsa-restore.service alsa-state.service
 
 [Service]
 ExecStart=/usr/local/bin/huawei-jack-amp
