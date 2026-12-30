@@ -12,9 +12,9 @@ hp_amp_on() {
   amixer -c0 cget iface=MIXER,name='Headphone Playback Switch' 2>/dev/null \
     | grep -q 'values=on,on' || amixer -c0 -q cset iface=MIXER,name='Headphone Playback Switch' on,on
 }
-# Pro Audio bypasses the hardware mixer, so the desktop slider never touches
-# it. Hold Master and Headphone (which feeds both speakers and jack) at 0 dB;
-# alsa-restore at boot otherwise brings back a stale, quieter level.
+# Put Master and Headphone (which feeds both speakers and jack) at 0 dB;
+# alsa-restore at boot otherwise brings back a stale, quieter level. Volume
+# is done in software (Pro Audio, or 52-soft-mixer.conf on HiFi profiles).
 hw_levels_max() {
   amixer -c0 cget iface=MIXER,name='Headphone Playback Volume' 2>/dev/null \
     | grep -q 'values=74,74' || amixer -c0 -q cset iface=MIXER,name='Headphone Playback Volume' 74,74
@@ -44,11 +44,17 @@ keep_awake() {
   done
 }
 keep_awake
+# Set the hardware levels once at start only. Re-applying them in the loop
+# fights the desktop volume slider/keys on the HiFi profile (it drives Master).
+[ -e "$DEV" ] && hw_levels_max
 last=""
 while true; do
   keep_awake
   if [ -e "$DEV" ]; then
-    hw_levels_max
+    # Shutdown saves 'Headphone Playback Switch' off and alsa-restore brings it
+    # back at boot, muting the speakers (they hang off this amp). Mute keys use
+    # Master/Speaker, so holding this one on doesn't fight them.
+    hp_amp_on
     jack=$(amixer -c0 cget iface=CARD,name='Headphone Jack' 2>/dev/null | sed -n 's/.*: values=//p')
     if [ "$jack" != "$last" ]; then
       echo "jack: ${jack:-unknown}"; last=$jack

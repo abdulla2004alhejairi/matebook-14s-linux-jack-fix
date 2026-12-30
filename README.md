@@ -30,8 +30,9 @@ the CX11880 or CX8070 may have the same problem, but they are untested.
 ## What this installs
 | Piece | Installed to | What it does |
 |---|---|---|
-| `huawei-jack-amp` + `.service` | `/usr/local/bin`, `/etc/systemd/system` (root) | Polls the `Headphone Jack` control every 0.3s. **Jack in:** speaker EAPD off, GPIO1 driven low. **Jack out:** EAPD on, GPIO1 back to default. Keeps the Headphone amp unmuted and holds it and Master at 0 dB (Pro Audio bypasses the hardware mixer, so the desktop slider can't raise them, and alsa-restore brings back a stale quieter level at boot). Keeps the codec powered (`power/control=on`), so the driver can't undo it. |
+| `huawei-jack-amp` + `.service` | `/usr/local/bin`, `/etc/systemd/system` (root) | Polls the `Headphone Jack` control every 0.3s. **Jack in:** speaker EAPD off, GPIO1 driven low. **Jack out:** EAPD on, GPIO1 back to default. Keeps the Headphone amp unmuted on every poll (shutdown saves it muted and alsa-restore brings that back at boot, silencing the speakers). Sets it and Master to 0 dB once at start, then leaves them alone so they don't fight the volume slider. Starts after `alsa-restore.service`. Keeps the codec powered (`power/control=on`), so the driver can't undo it. |
 | `50-builtin-mic.conf` | symlink in `~/.config/pipewire/pipewire.conf.d/` | In the Pro Audio profile, the built-in mic is a 4-channel source with signal only on aux0/aux1. This exposes it as a normal stereo **"Built-in Microphone"**. |
+| `52-soft-mixer.conf` | symlink in `~/.config/wireplumber/wireplumber.conf.d/` | Software volume for the card. On HiFi profiles the slider otherwise moves the "Speaker" control, which does nothing audible because the speakers hang off the Headphone amp. Harmless on Pro Audio, which is software volume anyway. |
 | `60-tidy-devices.conf` | symlink in `~/.config/wireplumber/wireplumber.conf.d/` | Pro Audio exposes every raw PCM, which floods the volume panel. This disables HDMI 1-3, Deep Buffer and DMIC16kHz, hides the raw 4-channel DMIC, and renames what is left to **"Speakers / Headphones"** and **"Headset Microphone"**. To get HDMI/DP audio back, remove the first rule. |
 | `audio-jack-route` | symlink in `~/.local/bin` | Manual tool: `sudo audio-jack-route hp|spk|status`, or `audio-jack-route test` (plays a beep, then switches to the jack). |
 
@@ -71,6 +72,11 @@ Then choose a HiFi profile in your desktop's sound settings.
 - **Jack sense drops out on its own:** try removing the three GPIO1 lines from `to_jack` in
   `huawei-jack-amp` and re-run `sudo ./install.sh`. They come from a CX8070 fix and may not be needed.
 - **Test the routing by hand:** `audio-jack-route test`.
+- **Volume keys/slider do nothing, or the volume snaps back to 100%:** you have an older `huawei-jack-amp`
+  that re-applied 0 dB every poll, or `52-soft-mixer.conf` is missing. Update and re-run `sudo ./install.sh`,
+  then `systemctl --user restart wireplumber`.
+- **Laptop speakers silent after every boot until you unmute Headphone in alsamixer:** same fix (older
+  versions only re-enabled the Headphone amp on plug events).
 
 ## If the kernel fixes this properly
 Uninstall, pick a HiFi profile and test. If the internal speakers go quiet when you plug in and come back
